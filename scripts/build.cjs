@@ -1,5 +1,6 @@
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { createHash } = require('node:crypto');
+const { dirname } = require('node:path');
 const vm = require('node:vm');
 
 const template = readFileSync('apps-script/Index.html', 'utf8');
@@ -90,6 +91,7 @@ const detailDefinitions = [
   ['game-rules', '大会ルール'],
   ['scoring', '得点と勝敗'],
   ['perk-rules', 'サバイバー制限'],
+  ['map-list', '大会MAP一覧'],
   ['killer-rules', 'キラー制限'],
   ['penalties', 'ペナルティ'],
   ['ranking', '順位決定方法'],
@@ -97,7 +99,8 @@ const detailDefinitions = [
   ['entry-guide', '応募']
 ];
 const navigation = [['index', '大会概要'], ...detailDefinitions.filter(([id]) =>
-  ['game-rules', 'perk-rules', 'killer-rules', 'ranking', 'prizes', 'entry-guide'].includes(id))];
+  ['game-rules', 'perk-rules', 'map-list', 'killer-rules', 'ranking', 'prizes', 'entry-guide'].includes(id))
+  .map(([id, title]) => [id, id === 'map-list' ? 'MAP一覧' : title])];
 navigation.splice(navigation.findIndex(([id]) => id === 'killer-rules') + 1, 0, ['perk-search', 'パーク検索']);
 const siteNavigation = current => `
   <nav id="page-top" tabindex="-1" class="site-nav" aria-label="大会サイトのページ">
@@ -108,12 +111,16 @@ const details = Object.fromEntries(
   Array.from(rules.matchAll(/<section id="([^"]+)">[\s\S]+?<\/section>/g), ([markup, id]) => [id, markup])
 );
 details['game-rules'] += readFileSync('web/match-operations.html', 'utf8');
+const mapListLink = '<a href="./map-list.html">大会MAP一覧</a>';
+const mapClassificationNotice = 'マップの室内・屋外の分類は現在調整中です。';
+details['map-list'] = readFileSync('web/map-list.html', 'utf8');
+details['game-rules'] = details['game-rules'].replace('マップの選択・申告と室内・屋外の分類</a>', 'マップの選択・申告</a>・' + mapListLink);
 const perkSearchLink = (role, label) =>
   `<a class="button" href="./perk-search.html?role=${role}">${label}</a>`;
-details['perk-rules'] = details['perk-rules'].replace('<h3 id="perk-categories">', `
+details['perk-rules'] = details['perk-rules'].replace(mapClassificationNotice, `室内・屋外の分類は${mapListLink}をご確認ください。`).replace('<h3 id="perk-categories">', `
     <p>${perkSearchLink('survivor', 'サバイバーのパークを検索')}</p>
     <h3 id="perk-categories">`);
-details['killer-rules'] = details['killer-rules'].replace('<h2 id="map-selection">', `
+details['killer-rules'] = details['killer-rules'].replace(mapClassificationNotice, `室内・屋外の分類、使用不可MAP、別バージョンの再使用については${mapListLink}をご確認ください。`).replace('<h2 id="map-selection">', `
     <p>${perkSearchLink('killer', 'チャッキーのパークを検索')}</p>
     <h2 id="map-selection">`);
 const contents = {
@@ -127,6 +134,7 @@ const contents = {
     ['#early-escape', '発電機5台の修理前の脱出'], ['#tiebreak', 'チーム得点が同じ場合']
   ],
   'perk-rules': [['#perk-rules', 'パーク制限'], ['#perk-categories', 'カテゴリ別一覧'], ['#equipment', 'キャラクター・アイテム']],
+  'map-list': [['#indoor', '室内 5件'], ['#outdoor', '屋外 37件'], ['#unavailable', '使用不可 1件']],
   'killer-rules': [
     ['#killer-perks', 'パーク'], ['#killer-add-ons', 'アドオン'], ['#killer-offerings', 'オファリング'],
     ['#map-selection', 'マップの選択・申告'], ['#afc', 'AFC'], ['#carry-drop', '試合中の禁止行為'], ['#killer-related', '関連ルール']
@@ -157,7 +165,7 @@ const approvedSite = layout('ふろぐ Good Guy Cup', `
   <section class="rules-notice" aria-labelledby="rules-notice-heading">
     <h2 id="rules-notice-heading">大会ルールに関するお知らせ</h2>
     <ul>
-      <li><strong>マップの室内・屋外の分類は現在調整中です。</strong></li>
+      <li>室内・屋外の分類と使用不可MAPを${mapListLink}で公開しました。</li>
       <li><strong>ゲームのアップデート内容によっては、使用制限を変更する場合があります。</strong></li>
     </ul>
   </section>
@@ -226,15 +234,15 @@ const files = {
   ...Object.fromEntries(['site-motion.css', 'site-motion.js', 'chucky.png', 'tiffany.png'].map(name =>
     [`dist/pages/${name}`, readFileSync(`web/${name}`)])),
   'dist/pages/.nojekyll': '',
+  ...Object.fromEntries(readdirSync('web/maps').filter(name => name.endsWith('.webp')).map(name =>
+    [`dist/pages/maps/${name}`, readFileSync(`web/maps/${name}`)])),
   ...detailPages,
   'dist/worker/index.html': formPage,
   'dist/worker/style.css': css,
   'dist/worker/entry.js': formScript
 };
 if (require.main === module) {
-  for (const directory of ['dist/pages', 'dist/worker']) {
-    if (!existsSync(directory)) mkdirSync(directory, { recursive: true });
-  }
+  for (const directory of new Set(Object.keys(files).map(path => dirname(path)))) mkdirSync(directory, { recursive: true });
   for (const [path, contents] of Object.entries(files)) writeFileSync(path, contents);
 }
 module.exports = files;

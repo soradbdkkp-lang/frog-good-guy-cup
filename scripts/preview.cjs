@@ -48,14 +48,15 @@ createServer(async (request, response) => {
     '/apple-touch-icon.png': 'pages/apple-touch-icon.png',
     '/game-rules.html': 'pages/game-rules.html', '/scoring.html': 'pages/scoring.html',
     '/perk-rules.html': 'pages/perk-rules.html', '/killer-rules.html': 'pages/killer-rules.html',
+    '/map-list.html': 'pages/map-list.html', '/perk-search.html': 'pages/perk-search.html',
     '/penalties.html': 'pages/penalties.html', '/ranking.html': 'pages/ranking.html',
     '/prizes.html': 'pages/prizes.html', '/entry-guide.html': 'pages/entry-guide.html',
     '/form/': 'worker/index.html', '/form/style.css': 'worker/style.css',
     '/form/entry.js': 'worker/entry.js'
-  }[pathname];
+  }[pathname] ?? (/^\/maps\/[a-z_]+\.webp$/.test(pathname) && files['dist/pages' + pathname] ? 'pages' + pathname : null);
   if (request.method !== 'GET' || !route) return response.writeHead(404).end();
   const type = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
-    js: 'text/javascript; charset=utf-8', png: 'image/png', ico: 'image/x-icon' }[route.split('.').at(-1)];
+    js: 'text/javascript; charset=utf-8', png: 'image/png', ico: 'image/x-icon', webp: 'image/webp' }[route.split('.').at(-1)];
   let content = files['dist/' + route];
   if (route.endsWith('index.html')) {
     content = content.replace('</header>', '</header><p class="notice">公開前の確認版です。応募の送信は保存されません。架空の情報でお試しください。</p>');

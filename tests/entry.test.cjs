@@ -227,12 +227,12 @@ test('built site links to the Worker, and form exposes six choices and four plat
   assert.doesNotMatch(website, /<form/);
   const nav = html => html.match(/<nav id="page-top"[\s\S]*?<\/nav>/)[0];
   const labels = html => Array.from(nav(html).matchAll(/<a [^>]*>([^<]+)<\/a>/g), match => match[1]);
-  const pages = ['game-rules', 'scoring', 'perk-rules', 'killer-rules', 'penalties', 'ranking', 'prizes', 'entry-guide'];
+  const pages = ['game-rules', 'scoring', 'perk-rules', 'map-list', 'killer-rules', 'penalties', 'ranking', 'prizes', 'entry-guide'];
   const icons = ['favicon-32.png', 'favicon.ico', 'apple-touch-icon.png'];
   for (const name of icons) assert.ok(files[`dist/pages/${name}`].length > 0);
   for (const page of ['index', ...pages]) {
     const html = files[`dist/pages/${page}.html`];
-    assert.deepEqual(labels(html), ['大会概要', '大会ルール', 'サバイバー制限', 'キラー制限', 'パーク検索', '順位決定方法', '賞金', '応募']);
+    assert.deepEqual(labels(html), ['大会概要', '大会ルール', 'サバイバー制限', 'MAP一覧', 'キラー制限', 'パーク検索', '順位決定方法', '賞金', '応募']);
     for (const name of icons) assert.ok(html.includes(`href="./${name}"`));
   }
   for (const page of pages) {
@@ -251,8 +251,14 @@ test('built site links to the Worker, and form exposes six choices and four plat
   assert.doesNotMatch(website, /各対戦は前半・後半の2ゲーム制/);
   assert.match(files['dist/pages/game-rules.html'], /各対戦は前半・後半の2ゲーム制/);
   for (const page of [website, files['dist/pages/killer-rules.html'], files['dist/pages/perk-rules.html']]) {
-    assert.match(page, /マップの室内・屋外の分類は現在調整中です。/);
+    assert.doesNotMatch(page, /マップの室内・屋外の分類は現在調整中です。/);
+    assert.match(page, /href="\.\/map-list\.html"/);
   }
+  const mapList = files['dist/pages/map-list.html'];
+  const mapImages = [...mapList.matchAll(/<img src="\.\/(maps\/[^"]+\.webp)"/g)].map(match => match[1]);
+  assert.equal(new Set(mapImages).size, 43);
+  for (const image of mapImages) assert.ok(files[`dist/pages/${image}`].length > 0);
+  assert.match(mapList, /一度使ったMAPは、別バージョンも含めて再使用できません。/);
   for (const page of [website, files['dist/pages/perk-rules.html']]) {
     assert.match(page, /ゲームのアップデート内容によっては、使用制限を変更する場合があります。/);
   }
